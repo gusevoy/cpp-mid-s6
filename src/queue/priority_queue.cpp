@@ -22,10 +22,7 @@ PriorityQueue::PriorityQueue(const std::map<TaskPriority, QueueOptions> &queue_o
     });
 }
 
-PriorityQueue::~PriorityQueue() {
-    shutdown_.store(true, std::memory_order_release);
-    task_count_.notify_all();
-}
+PriorityQueue::~PriorityQueue() { shutdown(); }
 
 void PriorityQueue::push(TaskPriority priority, std::function<void()> task) {
     // выкинет exception, если не была инициализирована очередь для типа priority
