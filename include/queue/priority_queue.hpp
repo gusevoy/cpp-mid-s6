@@ -1,25 +1,19 @@
 #pragma once
-#include "queue/bounded_queue.hpp"
-#include "queue/unbounded_queue.hpp"
+#include "queue/queue.hpp"
 #include "types.hpp"
 
 #include <atomic>
-#include <flat_map>
-#include <limits>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
-#include <stdexcept>
 
 namespace dispatcher::queue {
 
 class PriorityQueue {
     // здесь ваш код
     std::map<TaskPriority, std::unique_ptr<IQueue>> queues_;
-    std::mutex mutex_;
-    std::condition_variable not_empty_;
-    bool shutdown_{false};
+    std::atomic<size_t> task_count_{0};
+    std::atomic<bool> shutdown_{false};
 
 public:
     // explicit PriorityQueue(?);

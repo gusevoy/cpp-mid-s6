@@ -1,10 +1,12 @@
 #include <algorithm>
-#include <mutex>
+#include <atomic>
+#include <limits>
 #include <optional>
-#include <print>
 #include <ranges>
 
+#include "queue/bounded_queue.hpp"
 #include "queue/priority_queue.hpp"
+#include "queue/unbounded_queue.hpp"
 
 namespace dispatcher::queue {
 
@@ -21,34 +23,35 @@ PriorityQueue::PriorityQueue(const std::map<TaskPriority, QueueOptions> &queue_o
 }
 
 PriorityQueue::~PriorityQueue() {
-    std::unique_lock lock{mutex_};
-    shutdown_ = true;
-    not_empty_.notify_all();
+    shutdown_.store(true, std::memory_order_release);
+    task_count_.notify_all();
 }
 
 void PriorityQueue::push(TaskPriority priority, std::function<void()> task) {
     // выкинет exception, если не была инициализирована очередь для типа priority
     queues_.at(priority)->push(std::move(task));
-    not_empty_.notify_one();
+    task_count_.fetch_add(1, std::memory_order_relaxed);
+    task_count_.notify_one();
 }
 
 std::optional<std::function<void()>> PriorityQueue::pop() {
-    std::unique_lock<std::mutex> lock(mutex_);
-    while (!shutdown_) {
+    while (!shutdown_.load(std::memory_order_relaxed)) {
         for (auto const &[priority, queue] : queues_) {
             if (auto task = queue->try_pop(); task.has_value()) {
-                return task;
+                task_count_.fetch_sub(1, std::memory_order_relaxed);
+                return task.value();
             }
         }
-        not_empty_.wait(lock);
+        task_count_.wait(0, std::memory_order_acquire);
     }
     return std::nullopt;
 }
 
 void PriorityQueue::shutdown() {
-    std::unique_lock lock{mutex_};
-    shutdown_ = true;
-    not_empty_.notify_all();
+    // пихаем какое-то большое количество задач, чтобы total_count_.wait() прошел дальше при 0 задач
+    task_count_.store(std::numeric_limits<size_t>::max(), std::memory_order_relaxed);
+    shutdown_.store(true, std::memory_order_release);
+    task_count_.notify_all();
 }
 
 }  // namespace dispatcher::queue
