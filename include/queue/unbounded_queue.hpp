@@ -1,10 +1,17 @@
 #pragma once
 #include "queue/queue.hpp"
+#include <mutex>
+#include <queue>
 
 namespace dispatcher::queue {
 
 class UnboundedQueue : public IQueue {
     // здесь ваш код
+    const int capacity_;
+    bool shutdown_{false};
+    std::queue<std::function<void()>> q_{};
+    std::mutex mutex_{};
+
 public:
     explicit UnboundedQueue(int capacity);
 

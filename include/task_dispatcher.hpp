@@ -10,11 +10,20 @@ namespace dispatcher {
 
 class TaskDispatcher {
     // здесь ваш код
+    static constexpr std::map<TaskPriority, queue::QueueOptions> get_default_options() {
+        return {{TaskPriority::High, {true, 1000}}, {TaskPriority::Normal, {false}}};
+    }
+
+    std::shared_ptr<queue::PriorityQueue> queue_;
+    thread_pool::ThreadPool thread_pool_;
+
 public:
     // TaskDispatcher(size_t thread_count, ?);
+    TaskDispatcher(size_t thread_count = std::thread::hardware_concurrency(),
+                   const std::map<TaskPriority, queue::QueueOptions> &queues_options = get_default_options());
+    ~TaskDispatcher();
 
     void schedule(TaskPriority priority, std::function<void()> task);
-    ~TaskDispatcher();
 };
 
 }  // namespace dispatcher
