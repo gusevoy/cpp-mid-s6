@@ -25,6 +25,9 @@ PriorityQueue::PriorityQueue(const std::map<TaskPriority, QueueOptions> &queue_o
 PriorityQueue::~PriorityQueue() { shutdown(); }
 
 void PriorityQueue::push(TaskPriority priority, std::function<void()> task) {
+    if (shutdown_.load(std::memory_order_acquire)) {
+        return;
+    }
     // выкинет exception, если не была инициализирована очередь для типа priority
     queues_.at(priority)->push(std::move(task));
     task_count_.fetch_add(1, std::memory_order_relaxed);
@@ -41,6 +44,14 @@ std::optional<std::function<void()>> PriorityQueue::pop() {
         }
         task_count_.wait(0, std::memory_order_acquire);
     }
+
+    for (auto const &[priority, queue] : queues_) {
+        if (auto task = queue->try_pop(); task.has_value()) {
+            task_count_.fetch_sub(1, std::memory_order_relaxed);
+            return task.value();
+        }
+    }
+
     return std::nullopt;
 }
 

@@ -86,11 +86,13 @@ TEST(PriorityQueueTest, OverflowCheck) {
 }
 
 TEST(PriorityQueueTest, ShutdownCheck) {
-    const int capacity = 3;
+    const int capacity = 2;
     auto options = std::map<TaskPriority, QueueOptions>{{TaskPriority::High, {true, capacity}}};
     auto q = PriorityQueue{options};
 
     std::ranges::for_each(std::views::iota(0, capacity), [&q](int) { q.push(TaskPriority::High, task); });
     q.shutdown();
+    EXPECT_TRUE(q.pop().has_value());
+    EXPECT_TRUE(q.pop().has_value());
     EXPECT_FALSE(q.pop().has_value());
 }
